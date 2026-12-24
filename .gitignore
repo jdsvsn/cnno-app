@@ -58,3 +58,9 @@ ui-debug.log
 # Service account keys must never be committed
 *-firebase-adminsdk-*.json
 service-account*.json
+
+# Release signing and build-time secrets (never commit)
+android/key.properties
+*.jks
+*.keystore
+emailjs.json

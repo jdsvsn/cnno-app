@@ -189,6 +189,7 @@ class _RecommendationCard extends StatelessWidget {
                       onPressed: () => onOpen(r.product),
                       child: const Text('View flavour'),
                     ),
+                    if (r.fromAi) _RecommendationFeedback(recommendation: r),
                   ],
                 ),
               ),
@@ -197,6 +198,61 @@ class _RecommendationCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// FR-AI-04: thumbs up or down on the AI recommendation.
+class _RecommendationFeedback extends StatefulWidget {
+  const _RecommendationFeedback({required this.recommendation});
+  final Recommendation recommendation;
+
+  @override
+  State<_RecommendationFeedback> createState() => _RecommendationFeedbackState();
+}
+
+class _RecommendationFeedbackState extends State<_RecommendationFeedback> {
+  bool? _given;
+
+  Future<void> _rate(bool helpful) async {
+    setState(() => _given = helpful);
+    try {
+      await context.read<AiService>().sendFeedback(
+            feature: 'recommendation',
+            aiText: '${widget.recommendation.product.name}: ${widget.recommendation.message}',
+            helpful: helpful,
+          );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _given = null);
+        showMessage(context, 'Could not send feedback. Please try again.');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    const light = Color(0xFFF3C9D1);
+    Widget thumb(bool up) => IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: up ? 'Good suggestion' : 'Not for me',
+          onPressed: _given == null ? () => _rate(up) : null,
+          icon: Icon(
+            up
+                ? (_given == true ? Icons.thumb_up : Icons.thumb_up_outlined)
+                : (_given == false ? Icons.thumb_down : Icons.thumb_down_outlined),
+            size: 16,
+            color: _given == up ? Colors.white : light,
+          ),
+        );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(_given == null ? 'Helpful?' : 'Thanks!', style: t.labelSmall?.copyWith(color: light)),
+        thumb(true),
+        thumb(false),
+      ],
     );
   }
 }

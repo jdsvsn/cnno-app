@@ -8,8 +8,9 @@ UNIMAS TMA3084 Software Engineering Lab, Group 19 "Cinnamon Codes".
 
 - Flutter / Dart 3, Material Design 3, Android 8.0+ (API 26+)
 - State management: Provider
-- Firebase: Authentication (email and password), Cloud Firestore, Cloud Storage, Cloud Functions
-- Generative AI: Gemini API, called **only** from Cloud Functions (no API key in the app)
+- Firebase (free Spark plan): Authentication (email and password), Cloud Firestore, Firebase AI Logic, Hosting
+- Generative AI: Gemini through Firebase AI Logic (Firebase holds the key; no API key in the app or repository)
+- Email receipt: EmailJS (free plan)
 
 ## Screens (Figma UI-01 to UI-09)
 
@@ -20,13 +21,14 @@ UNIMAS TMA3084 Software Engineering Lab, Group 19 "Cinnamon Codes".
 | UI-03 Product detail | `lib/screens/customer/product_detail_screen.dart` | FR-03, FR-04, FR-05 |
 | UI-04 Cart | `lib/screens/customer/cart_screen.dart` | FR-05 |
 | UI-05 Checkout and pre-order | `lib/screens/customer/checkout_screen.dart` | FR-06, FR-07, FR-08 |
-| UI-06 Order status | `lib/screens/customer/order_detail_screen.dart`, `orders_screen.dart` | FR-09, FR-14 |
-| UI-07 AI Order Assistant | `lib/screens/customer/assistant_screen.dart` | FR-AI-02 |
+| UI-06 Order status | `lib/screens/customer/order_detail_screen.dart`, `orders_screen.dart` | FR-09, FR-14, FR-15 |
+| UI-07 AI Order Assistant | `lib/screens/customer/assistant_screen.dart` | FR-AI-02, FR-AI-03, FR-AI-04 |
 | UI-08 Admin orders | `lib/screens/admin/admin_orders_screen.dart` | FR-12, FR-13 |
 | UI-09 Admin products | `lib/screens/admin/admin_products_screen.dart`, `product_edit_screen.dart` | FR-11 |
-| Email receipt | `functions/index.js` (`sendReceipt`) | FR-10 |
+| Email receipt | `lib/services/receipt_service.dart` | FR-10 |
+| Order status notification | `lib/services/notification_service.dart` | FR-15 |
 
-Not built yet: FR-15 order status notification (Could), Reports screen (placeholder).
+Not built yet: Reports screen (placeholder, not a listed requirement).
 
 ## Project layout
 
@@ -36,11 +38,9 @@ lib/
   theme.dart           colours from Figma, font (Inter placeholder)
   data/menu_seed.dart  agreed menu and prices
   models/  services/  state/  screens/  widgets/
-functions/             Cloud Functions (Gemini AI, email receipt)
 firestore.rules        security rules (customers cannot do admin actions)
-storage.rules
 test/                  unit tests for business rules
-docs/                  Firebase setup guide, LOGAI
+docs/                  Firebase setup, APK release guide, LOGAI
 ```
 
 ## Run it
@@ -50,9 +50,10 @@ docs/                  Firebase setup guide, LOGAI
 3. Run:
    ```
    flutter pub get
-   flutter run
+   flutter run --dart-define-from-file=emailjs.json
    ```
-4. Tests and checks:
+4. APK for phones: see [docs/RELEASE.md](docs/RELEASE.md).
+5. Tests and checks:
    ```
    flutter analyze
    flutter test

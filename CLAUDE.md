@@ -9,8 +9,9 @@ Read this file first, then docs/ when you need detail. Full requirements are in 
 
 ## Stack (fixed by course rules and the proposal)
 - Flutter and Dart 3+, Material Design 3, Android 8.0+ (API 26+) only. State management: Provider.
-- Firebase: Authentication (email and password, FR-01), Cloud Firestore, Cloud Storage (product photos), Cloud Functions.
-- Generative AI: Gemini API, called only through Cloud Functions. API keys and passwords must never be in the app or the repository.
+- Firebase on the free Spark plan (decided by Jude, 24 Dec 2026): Authentication (email and password, FR-01), Cloud Firestore (also holds admin product photos), Firebase AI Logic, Hosting. No Cloud Functions or Cloud Storage.
+- Generative AI: Gemini through Firebase AI Logic (Gemini Developer API). API keys and passwords must never be in the repository.
+- Email receipt (FR-10): EmailJS, IDs passed with `--dart-define-from-file=emailjs.json` (git-ignored).
 - Roles: customer and admin, same app. Firestore security rules must refuse admin actions for customers.
 - Course rule: significant AI-assisted work must be recorded in LOGAI and linked to the feature and the GitHub pull request. Work from GitHub Issues, one per requirement ID. Keep a short LOGAI entry for anything you generate.
 

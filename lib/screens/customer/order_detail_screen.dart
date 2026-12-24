@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/order.dart';
 import '../../services/order_repository.dart';
+import '../../services/receipt_service.dart';
 import '../../theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
@@ -21,6 +22,22 @@ class OrderDetailScreen extends StatefulWidget {
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   late final Stream<CnnoOrder> _stream = context.read<OrderRepository>().watchOrder(widget.orderId);
 
+  /// FR-10 receipt state: null = not sent yet, true = sent, false = failed.
+  bool? _receiptSent;
+  bool _sendingReceipt = false;
+  bool _autoSent = false;
+
+  Future<void> _sendReceipt(CnnoOrder o) async {
+    if (_sendingReceipt) return;
+    setState(() => _sendingReceipt = true);
+    final ok = await context.read<ReceiptService>().send(o);
+    if (!mounted) return;
+    setState(() {
+      _sendingReceipt = false;
+      _receiptSent = ok;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -36,6 +53,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           return const CnnoPage(title: 'Order', showBack: true, child: Center(child: CircularProgressIndicator()));
         }
         final o = snap.data!;
+        if (widget.justPlaced && !_autoSent) {
+          _autoSent = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _sendReceipt(o));
+        }
         final flow = OrderStatus.flowFor(o.fulfilment);
         final current = flow.indexOf(o.status);
         return CnnoPage(
@@ -47,7 +68,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               if (widget.justPlaced)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text('Thank you! Your order is placed. A receipt is on its way to your email.',
+                  child: Text('Thank you! Your order is placed.',
                       style: t.bodyMedium?.copyWith(color: CnnoColors.available)),
                 ),
               Container(
@@ -116,6 +137,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   ],
                 ),
               ),
+              if (!widget.adminView) ...[
+                const SizedBox(height: 14),
+                _ReceiptCard(
+                  email: o.customerEmail,
+                  sent: _receiptSent,
+                  sending: _sendingReceipt,
+                  onSend: () => _sendReceipt(o),
+                ),
+              ],
             ],
           ),
         );
@@ -130,6 +160,47 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           Expanded(child: Text(v.isEmpty ? '-' : v, style: t.bodyMedium)),
         ]),
       );
+}
+
+/// FR-10: receipt status with a button to send it again.
+class _ReceiptCard extends StatelessWidget {
+  const _ReceiptCard({required this.email, required this.sent, required this.sending, required this.onSend});
+  final String email;
+  final bool? sent;
+  final bool sending;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final String message;
+    if (sending) {
+      message = 'Sending your receipt to $email...';
+    } else if (sent == true) {
+      message = 'Receipt sent to $email.';
+    } else if (sent == false) {
+      message = 'We could not send the receipt right now. Please try again.';
+    } else {
+      message = 'Need a copy? We can email the receipt to $email.';
+    }
+    return CnnoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Email receipt', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(message,
+              style: t.bodySmall?.copyWith(color: sent == false ? CnnoColors.primary : CnnoColors.muted)),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: sending ? null : onSend,
+            icon: const Icon(Icons.email_outlined, size: 18),
+            label: Text(sent == null ? 'Email my receipt' : 'Send again'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Step extends StatelessWidget {

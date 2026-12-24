@@ -21,6 +21,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
         fromUser: false,
         text: 'Hi! I can help with flavours, prices and how to order. What would you like to know?'),
   ];
+
+  /// Status of each AI reply, by message index (FR-AI-03).
+  final Map<int, ReplyStatus> _status = {};
+
+  /// Thumbs up (true) or down (false) given on a reply, by index (FR-AI-04).
+  final Map<int, bool> _feedback = {};
   bool _thinking = false;
 
   static const _quick = {
@@ -40,21 +46,58 @@ class _AssistantScreenState extends State<AssistantScreen> {
     final q = text.trim();
     if (q.isEmpty || _thinking) return;
     _input.clear();
-    setState(() {
-      _messages.add(ChatMessage(fromUser: true, text: q));
-      _thinking = true;
-    });
+    setState(() => _messages.add(ChatMessage(fromUser: true, text: q)));
+    await _getReply();
+  }
+
+  /// Asks the AI about the conversation so far. Failed replies are left out
+  /// of the history sent to the AI.
+  Future<void> _getReply() async {
+    setState(() => _thinking = true);
     _toBottom();
-    // Send only the recent conversation, without the greeting.
-    final history = _messages.skip(1).toList();
-    final reply = await context.read<AiService>().ask(
-        history.length > 10 ? history.sublist(history.length - 10) : history);
+    final history = <ChatMessage>[
+      for (var i = 1; i < _messages.length; i++)
+        if (_status[i] != ReplyStatus.failed) _messages[i],
+    ];
+    final reply = await context.read<AiService>().ask(history);
     if (!mounted) return;
     setState(() {
-      _messages.add(ChatMessage(fromUser: false, text: reply));
+      _messages.add(ChatMessage(fromUser: false, text: reply.text));
+      _status[_messages.length - 1] = reply.status;
       _thinking = false;
     });
     _toBottom();
+  }
+
+  /// FR-AI-03: removes the failed reply and asks again.
+  Future<void> _retry(int index) async {
+    if (_thinking) return;
+    setState(() {
+      _messages.removeAt(index);
+      _status.remove(index);
+    });
+    await _getReply();
+  }
+
+  /// FR-AI-04: thumbs up or down on an AI answer.
+  Future<void> _rate(int index, bool helpful) async {
+    if (_feedback.containsKey(index)) return;
+    setState(() => _feedback[index] = helpful);
+    final question = index > 0 && _messages[index - 1].fromUser ? _messages[index - 1].text : '';
+    try {
+      await context.read<AiService>().sendFeedback(
+            feature: 'assistant',
+            question: question,
+            aiText: _messages[index].text,
+            helpful: helpful,
+          );
+      if (mounted) showMessage(context, 'Thanks for your feedback');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _feedback.remove(index));
+        showMessage(context, 'Could not send feedback. Please try again.');
+      }
+    }
   }
 
   void _toBottom() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -107,10 +150,30 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   return _Bubble(fromUser: false, child: Text('Typing...', style: t.bodyMedium?.copyWith(color: CnnoColors.muted)));
                 }
                 final m = _messages[i];
-                return _Bubble(
-                  fromUser: m.fromUser,
-                  child: Text(m.text,
-                      style: t.bodyMedium?.copyWith(color: m.fromUser ? Colors.white : CnnoColors.text)),
+                final status = _status[i];
+                return Column(
+                  crossAxisAlignment: m.fromUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                  children: [
+                    _Bubble(
+                      fromUser: m.fromUser,
+                      child: Text(m.text,
+                          style: t.bodyMedium?.copyWith(color: m.fromUser ? Colors.white : CnnoColors.text)),
+                    ),
+                    if (status == ReplyStatus.failed && i == _messages.length - 1)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: OutlinedButton.icon(
+                          onPressed: _thinking ? null : () => _retry(i),
+                          icon: const Icon(Icons.refresh, size: 18),
+                          label: const Text('Try again'),
+                        ),
+                      ),
+                    if (status == ReplyStatus.answered || status == ReplyStatus.notSure)
+                      _FeedbackRow(
+                        given: _feedback[i],
+                        onRate: (helpful) => _rate(i, helpful),
+                      ),
+                  ],
                 );
               },
             ),
@@ -132,6 +195,46 @@ class _AssistantScreenState extends State<AssistantScreen> {
             child: Text('AI answers come from the CNNO menu and can be wrong. Contact CNNO if unsure.',
                 style: t.bodySmall?.copyWith(color: CnnoColors.muted, fontSize: 11)),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// FR-AI-04: "Was this helpful?" thumbs under an AI answer.
+class _FeedbackRow extends StatelessWidget {
+  const _FeedbackRow({required this.given, required this.onRate});
+  final bool? given;
+  final ValueChanged<bool> onRate;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    Widget thumb(bool up) {
+      final selected = given == up;
+      return IconButton(
+        visualDensity: VisualDensity.compact,
+        tooltip: up ? 'Helpful' : 'Not helpful',
+        onPressed: given == null ? () => onRate(up) : null,
+        icon: Icon(
+          up
+              ? (selected ? Icons.thumb_up : Icons.thumb_up_outlined)
+              : (selected ? Icons.thumb_down : Icons.thumb_down_outlined),
+          size: 18,
+          color: selected ? CnnoColors.primary : CnnoColors.muted,
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(given == null ? 'Was this helpful?' : 'Thanks for your feedback',
+              style: t.bodySmall?.copyWith(color: CnnoColors.muted, fontSize: 11)),
+          thumb(true),
+          thumb(false),
         ],
       ),
     );

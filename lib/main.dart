@@ -9,8 +9,10 @@ import 'screens/auth/login_screen.dart';
 import 'screens/customer/customer_shell.dart';
 import 'services/ai_service.dart';
 import 'services/auth_service.dart';
+import 'services/notification_service.dart';
 import 'services/order_repository.dart';
 import 'services/product_repository.dart';
+import 'services/receipt_service.dart';
 import 'state/cart.dart';
 import 'state/session.dart';
 import 'theme.dart';
@@ -32,6 +34,8 @@ class CnnoApp extends StatelessWidget {
         Provider(create: (_) => ProductRepository()),
         Provider(create: (_) => OrderRepository()),
         Provider(create: (_) => AiService()),
+        Provider(create: (_) => ReceiptService()),
+        Provider(create: (_) => NotificationService()),
         ChangeNotifierProvider(create: (c) => Session(c.read<AuthService>())),
         ChangeNotifierProvider(create: (_) => Cart()),
       ],

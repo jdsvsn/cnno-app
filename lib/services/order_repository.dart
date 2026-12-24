@@ -13,7 +13,7 @@ class OrderRepository {
   CollectionReference<Map<String, dynamic>> get _col => _db.collection('orders');
 
   /// Places an order with the next order number (#1001, #1002, ...).
-  /// The Cloud Function `sendReceipt` emails the receipt (FR-10).
+  /// The order screen then emails the receipt (FR-10, ReceiptService).
   Future<String> placeOrder({
     required AppUser user,
     required List<CartItem> items,
