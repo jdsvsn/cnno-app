@@ -18,7 +18,8 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.cinnamoncodes.cnno_app"
-    compileSdk = flutter.compileSdkVersion
+    // 37 is required by flutter_local_notifications (FR-15) and androidx.core.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
