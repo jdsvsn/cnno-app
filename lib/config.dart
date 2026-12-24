@@ -16,7 +16,7 @@ class AppConfig {
   ];
 
   /// Gemini model used through Firebase AI Logic (free tier).
-  static const String aiModel = 'gemini-2.5-flash';
+  static const String aiModel = 'gemini-3.5-flash-lite';
 
   /// AI questions and recommendations per customer per day (NFR-AI-03).
   static const int maxDailyAiCalls = 50;
