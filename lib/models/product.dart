@@ -40,6 +40,7 @@ class Product {
     this.description = '',
     this.imageAsset,
     this.imageUrl,
+    this.imageData,
     this.available = true,
     this.sortOrder = 0,
   });
@@ -53,8 +54,12 @@ class Product {
   /// Bundled client photo (for the seeded menu).
   final String? imageAsset;
 
-  /// Cloud Storage photo uploaded by the admin.
+  /// Photo at a web address (optional).
   final String? imageUrl;
+
+  /// Photo uploaded by the admin: a small JPEG stored in Firestore as base64
+  /// (free Spark plan, no Cloud Storage needed).
+  final String? imageData;
   final bool available;
   final List<ProductVariant> variants;
   final int sortOrder;
@@ -87,6 +92,7 @@ class Product {
         description: description,
         imageAsset: imageAsset,
         imageUrl: imageUrl,
+        imageData: imageData,
         available: available ?? this.available,
         sortOrder: sortOrder,
       );
@@ -98,6 +104,7 @@ class Product {
         'description': description,
         'imageAsset': imageAsset,
         'imageUrl': imageUrl,
+        'imageData': imageData,
         'available': available,
         'variants': variants.map((v) => v.toMap()).toList(),
         'sortOrder': sortOrder,
@@ -111,6 +118,7 @@ class Product {
         description: (m['description'] ?? '') as String,
         imageAsset: m['imageAsset'] as String?,
         imageUrl: m['imageUrl'] as String?,
+        imageData: m['imageData'] as String?,
         available: (m['available'] ?? true) as bool,
         variants: ((m['variants'] as List?) ?? const [])
             .map((v) => ProductVariant.fromMap(Map<String, dynamic>.from(v as Map)))

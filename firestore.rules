@@ -27,7 +27,12 @@ service cloud.firestore {
 
     match /products/{productId} {
       allow read: if signedIn();
-      allow write: if isAdmin();
+      // Admin photos are stored in the product as a small base64 JPEG.
+      allow create, update: if isAdmin()
+        && (!('imageData' in request.resource.data)
+            || request.resource.data.imageData == null
+            || request.resource.data.imageData.size() < 700000);
+      allow delete: if isAdmin();
     }
 
     match /orders/{orderId} {
@@ -56,9 +61,34 @@ service cloud.firestore {
       allow update: if signedIn() && request.resource.data.next == resource.data.next + 1;
     }
 
-    // Written only by Cloud Functions (Admin SDK bypasses rules).
-    match /mail/{id} {
-      allow read, write: if false;
+    // Daily AI usage per customer (NFR-AI-03). Doc id is "<uid>_<yyyy-mm-dd>".
+    // A user may only count up their own usage, one call at a time.
+    match /aiUsage/{id} {
+      allow read: if signedIn() && id.matches(request.auth.uid + '_.*');
+      allow create: if signedIn()
+        && id == request.auth.uid + '_' + request.resource.data.day
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.count == 1;
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.day == resource.data.day
+        && request.resource.data.count == resource.data.count + 1;
+      allow delete: if false;
+    }
+
+    // FR-AI-04: customers rate AI answers; only the admin reads them.
+    match /aiFeedback/{id} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.helpful is bool
+        && request.resource.data.feature in ['assistant', 'recommendation']
+        && request.resource.data.aiText is string
+        && request.resource.data.aiText.size() <= 800
+        && request.resource.data.question is string
+        && request.resource.data.question.size() <= 500;
+      allow read: if isAdmin();
+      allow update, delete: if false;
     }
   }
 }

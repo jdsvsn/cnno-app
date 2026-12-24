@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../models/order.dart';
@@ -115,20 +118,26 @@ class CnnoCard extends StatelessWidget {
 }
 
 class ProductImage extends StatelessWidget {
-  const ProductImage({super.key, this.asset, this.url, this.size = 64, this.fit = BoxFit.contain});
+  const ProductImage({super.key, this.asset, this.url, this.data, this.size = 64, this.fit = BoxFit.contain});
   final String? asset;
   final String? url;
+
+  /// Base64 JPEG uploaded by the admin.
+  final String? data;
   final double size;
   final BoxFit fit;
 
   factory ProductImage.of(Product p, {double size = 64}) =>
-      ProductImage(asset: p.imageAsset, url: p.imageUrl, size: size);
+      ProductImage(asset: p.imageAsset, url: p.imageUrl, data: p.imageData, size: size);
 
   @override
   Widget build(BuildContext context) {
     final fallback = Icon(Icons.bakery_dining, size: size * 0.6, color: CnnoColors.muted);
     Widget img;
-    if (url != null && url!.isNotEmpty) {
+    final bytes = _decode(data);
+    if (bytes != null) {
+      img = Image.memory(bytes, fit: fit, gaplessPlayback: true, errorBuilder: (_, _, _) => fallback);
+    } else if (url != null && url!.isNotEmpty) {
       img = Image.network(url!, fit: fit, errorBuilder: (_, _, _) => fallback);
     } else if (asset != null && asset!.isNotEmpty) {
       img = Image.asset(asset!, fit: fit, errorBuilder: (_, _, _) => fallback);
@@ -136,6 +145,23 @@ class ProductImage extends StatelessWidget {
       img = fallback;
     }
     return SizedBox(width: size, height: size, child: Center(child: img));
+  }
+
+  static final Map<String, Uint8List> _cache = {};
+
+  /// Decodes once per photo so lists do not decode on every rebuild.
+  static Uint8List? _decode(String? b64) {
+    if (b64 == null || b64.isEmpty) return null;
+    final key = '${b64.length}:${b64.hashCode}';
+    final hit = _cache[key];
+    if (hit != null) return hit;
+    try {
+      final bytes = base64Decode(b64);
+      if (_cache.length > 50) _cache.clear();
+      return _cache[key] = bytes;
+    } catch (_) {
+      return null;
+    }
   }
 }
 

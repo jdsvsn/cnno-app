@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -30,6 +31,9 @@ class _VariantFields {
   }
 }
 
+/// Largest photo saved with a product (after resizing).
+const maxPhotoBytes = 500 * 1024;
+
 class _ProductEditScreenState extends State<ProductEditScreen> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.product?.name ?? '');
@@ -55,10 +59,16 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   }
 
   Future<void> _pickPhoto() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 85);
+    // Small JPEG so it fits in the product's Firestore document (limit 1 MB).
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 600, maxHeight: 600, imageQuality: 70);
     if (x == null) return;
     final bytes = await x.readAsBytes();
-    if (mounted) setState(() => _photo = bytes);
+    if (!mounted) return;
+    if (bytes.length > maxPhotoBytes) {
+      showMessage(context, 'That photo is too large. Please choose a smaller one.');
+      return;
+    }
+    setState(() => _photo = bytes);
   }
 
   Future<void> _save() async {
@@ -67,8 +77,6 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     final repo = context.read<ProductRepository>();
     final nav = Navigator.of(context);
     try {
-      String? url = widget.product?.imageUrl;
-      if (_photo != null) url = await repo.uploadPhoto(_photo!);
       final p = Product(
         id: widget.product?.id ?? '',
         name: _name.text.trim(),
@@ -76,7 +84,8 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
         tagline: _tagline.text.trim(),
         description: _description.text.trim(),
         imageAsset: _photo != null ? null : widget.product?.imageAsset,
-        imageUrl: url,
+        imageUrl: _photo != null ? null : widget.product?.imageUrl,
+        imageData: _photo != null ? base64Encode(_photo!) : widget.product?.imageData,
         available: _available,
         variants: [
           for (final v in _variants)

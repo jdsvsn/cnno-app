@@ -1,19 +1,13 @@
-import 'dart:typed_data';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 
 import '../data/menu_seed.dart';
 import '../models/product.dart';
 
 /// FR-03, FR-04 (customer) and FR-11 (admin).
 class ProductRepository {
-  ProductRepository({FirebaseFirestore? db, FirebaseStorage? storage})
-      : _db = db ?? FirebaseFirestore.instance,
-        _storage = storage; // ignore: prefer_initializing_formals
+  ProductRepository({FirebaseFirestore? db}) : _db = db ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _db;
-  final FirebaseStorage? _storage;
 
   CollectionReference<Map<String, dynamic>> get _col => _db.collection('products');
 
@@ -32,15 +26,6 @@ class ProductRepository {
   }
 
   Future<void> delete(String id) => _col.doc(id).delete();
-
-  /// Uploads an admin photo to Cloud Storage and returns its download URL.
-  Future<String> uploadPhoto(Uint8List bytes) async {
-    final storage = _storage ?? FirebaseStorage.instance;
-    final ref = storage
-        .ref('products/${DateTime.now().millisecondsSinceEpoch}.jpg');
-    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
-    return ref.getDownloadURL();
-  }
 
   /// Writes the agreed menu (admin only, allowed by security rules).
   Future<void> seedMenu() async {

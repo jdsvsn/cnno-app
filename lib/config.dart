@@ -15,8 +15,26 @@ class AppConfig {
     'DuitNow QR',
   ];
 
-  /// Region used for Cloud Functions (same as Firestore).
-  static const String functionsRegion = 'asia-southeast1';
+  /// Gemini model used through Firebase AI Logic (free tier).
+  static const String aiModel = 'gemini-2.5-flash';
+
+  /// AI questions and recommendations per customer per day (NFR-AI-03).
+  static const int maxDailyAiCalls = 50;
+
+  /// Shown when a customer reaches the daily AI limit.
+  static const String aiLimitMessage =
+      'You have reached today\'s limit for the assistant. Please try again tomorrow or contact CNNO directly.';
+
+  /// EmailJS settings for the email receipt (FR-10). They are passed at build
+  /// time, never stored in the repository:
+  ///   flutter build apk --dart-define-from-file=emailjs.json
+  /// The receipt is skipped (and the customer told) when they are missing.
+  static const String emailJsServiceId = String.fromEnvironment('EMAILJS_SERVICE_ID');
+  static const String emailJsTemplateId = String.fromEnvironment('EMAILJS_TEMPLATE_ID');
+  static const String emailJsPublicKey = String.fromEnvironment('EMAILJS_PUBLIC_KEY');
+
+  static bool get emailConfigured =>
+      emailJsServiceId.isNotEmpty && emailJsTemplateId.isNotEmpty && emailJsPublicKey.isNotEmpty;
 
   /// Shown when the AI is unsure or unavailable (BR-09).
   static const String contactCnnoMessage =
